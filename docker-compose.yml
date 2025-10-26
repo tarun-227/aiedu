@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:13.0
+    container_name: judge0-db
+    restart: always
+    environment:
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: secret
+      # Make sure the database name here matches what your application expects, e.g., in judge0.conf
+      POSTGRES_DB: judge0
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U judge0"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:6.0
+    container_name: judge0-redis
+    restart: always
+
+  judge0:
+    image: judge0/judge0:1.13.0
+    container_name: judge0
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+      - apparmor:unconfined
+    cap_add:
+      - SYS_ADMIN
+      - SYS_PTRACE
+    volumes:
+      - box:/box
+    ports:
+      - "2358:2358"
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://judge0:secret@db:5432/judge0
+      REDIS_URL: redis://redis:6379/0
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      DISABLE_SANDBOX: "true"
+      RAILS_ENV: production
+      RAILS_LOG_TO_STDOUT: "true"
+      RAILS_SERVE_STATIC_FILES: "true"
+
+volumes:
+  postgres_data:
+  box:
